@@ -12,6 +12,30 @@
 .envelope.locked-bounce{animation:lockedBounce .85s ease both}
 @keyframes lockedBounce{0%,100%{transform:translateY(0) rotate(0)}15%{transform:translateY(-18px) rotate(-6deg)}30%{transform:translateY(0) rotate(6deg)}43%{transform:translateY(-10px) rotate(-5deg)}56%{transform:translateY(0) rotate(4deg)}70%{transform:translateY(-4px) rotate(-2deg)}85%{transform:translateY(0) rotate(1deg)}}
 @media(prefers-reduced-motion:reduce){.envelope.locked-bounce{animation:none!important}}
+
+.envelope{animation:envelopeFloat 3s ease-in-out infinite;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+@keyframes envelopeFloat{50%{transform:translateY(-12px)}}
+.seal{animation:sealBeat 1.2s infinite}
+@keyframes sealBeat{15%{transform:scale(1.15)}30%{transform:scale(1)}}
+.envelope.opening{animation:none;transform:none}
+.opening .paper{transform:translateY(-100px);transition:transform 1s .7s}
+.envelope.ready .paper{box-shadow:0 0 30px #fff9;font-size:22px;padding-top:12px}
+main{transition:opacity .8s}
+body.diving{overflow:hidden}
+#wash{position:fixed;inset:0;z-index:9;background:#fff8eb;opacity:0;pointer-events:none;transition:opacity .7s}
+#wash.on{opacity:1}
+.letter-view{background:radial-gradient(circle at 20% 15%,#fffaf0,transparent 45%),linear-gradient(#f9f1df,#f4e7cc);backdrop-filter:none}
+.letter{background:none;box-shadow:none;border-left:2px solid #d9778f66;border-radius:0;animation:none;padding:0 12px 18vh 24px}
+.letter h2,.letter p{font-family:'Segoe Print','Bradley Hand','Chalkboard SE',cursive}
+.letter h2{font-size:clamp(32px,8vw,46px)}
+.letter p{font-size:clamp(21px,5.5vw,27px);line-height:1.9;margin-bottom:36px;background:repeating-linear-gradient(transparent 0 49px,#8aa4c82b 49px 50px)}
+.letter .sign{background:none;text-align:right}
+.scroll-hint{min-height:65svh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:27px;color:#a16b81}
+.scroll-hint span{font-size:38px;animation:nudge 1.4s infinite}
+@keyframes nudge{50%{transform:translateY(14px)}}
+.word{opacity:0;transition:opacity .6s ease}
+.seen .word{opacity:1}
+@media(prefers-reduced-motion:reduce){.envelope,.seal,.scroll-hint span{animation:none!important}.word{opacity:1;transition:none!important}main,#wash{transition:none!important}}
 </style>
 </head>
 <body>
@@ -19,7 +43,7 @@
 <main><section class="scene"><div class="eyebrow">A little something for you</div><h1>A new year.<br>A little note.</h1><p class="subtitle">For Meeka, with a little extra sparkle.</p>
 <button class="envelope" id="envelope" aria-label="Open your New Year envelope" aria-haspopup="dialog"><span class="paper">For Meeka ✧</span><span class="front"></span><span class="flap"></span><span class="seal" id="seal">🔒</span></button>
 <div class="hint" id="hint">A little patience…</div><div class="countdown" id="countdown" role="timer" aria-label="Time until New Year"></div><div class="lock-note" id="lockNote" role="status" aria-live="polite" hidden></div><div class="date">01 JANUARY · 2027</div></section></main>
-<section class="letter-view" id="letterView" role="dialog" aria-modal="true" aria-labelledby="letterTitle" hidden><button class="close" id="close">Close ✕</button><article class="letter" id="letterContent"></article></section>
+<div id="wash" aria-hidden="true"></div><section class="letter-view" id="letterView" role="dialog" aria-modal="true" aria-labelledby="letterTitle" hidden><button class="close" id="close">Close ✕</button><article class="letter" id="letterContent"></article></section>
 <script>
 const payload={iv:"qMlTsZ2D7MJlYTMX",ciphertext:"warFMi42rxdaNi_58waDjAgyrWN6RzNRc2rTDDC9rAHbFKjfz8QTptIvmRMiq53oEO4QR1d-RHeMOMR0ZO0eLdFHY_7dvTZCzh7F1Mvq4RCAYHjLqcVEhvJD4lVcLNQEzf8RrxaX8A5P64MprXf_GI-CJ9EXjAopdvB2frSX2FbyVTziiO4s7Gkh3K1XuCbv48JXet-XJWaIfu9PSej06B5s_OfrsiddNqfu7SVIHRcAiur3p7RJ_V58bdprDuxMssf2rjmjSqC742V4w2nsji7Mx_0kwP78iVE1KTu6Y-ekSx7uF7menTsbtYmQjaNPIWPPUX4IFUPLOSNhOmEcGbLVuFmguybMf1wbNF9MbGQ1CH9CGT7Mt1w3KBpu06mWtdVc-85WotnLitlEDFdx4mFUHzuOrhnAtmB8aU01hEYSWoY3BSMetzPDOVLc8lL5rwVIHkZBSWGkhK-LhIC4ArqpLjJ1Eo_Mei6VgJN7GYC2JieN_9d88J5q97YUJ5s"};
 function decode(value){const raw=atob(value.replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(raw,c=>c.charCodeAt(0))}
@@ -27,8 +51,67 @@ async function decryptLetter(){const secret=new URLSearchParams(location.hash.sl
 const unlockAt=Date.parse('2027-01-01T00:00:00+02:00');
 const preview=new URLSearchParams(location.search).has('peek');
 const envelope=document.getElementById('envelope'),view=document.getElementById('letterView'),closeButton=document.getElementById('close');
-let opening=false;
-function tick(){const remaining=unlockAt-Date.now(),ready=preview||remaining<=0;envelope.setAttribute('aria-disabled',String(!ready));document.getElementById('seal').textContent=ready?'✧':'🔒';document.getElementById('hint').textContent=ready?'Tap the envelope to open your note':'Sealed until midnight · Cairo time';if(ready){document.getElementById('countdown').textContent=preview?'Preview · opened early for you':'';return}const seconds=Math.ceil(remaining/1000),days=Math.floor(seconds/86400),hours=Math.floor(seconds/3600)%24,minutes=Math.floor(seconds/60)%60;document.getElementById('countdown').textContent=(days?days+'d  ':'')+String(hours).padStart(2,'0')+'h  '+String(minutes).padStart(2,'0')+'m  '+String(seconds%60).padStart(2,'0')+'s'}
-envelope.addEventListener('click',async()=>{if(opening)return;if(!preview&&Date.now()<unlockAt){const note=document.getElementById('lockNote');note.hidden=false;note.innerHTML='<strong>Not yet, mii 🤭</strong>Your little surprise opens at midnight on 1 January, Cairo time.';envelope.classList.remove('locked-bounce');void envelope.offsetWidth;envelope.classList.add('locked-bounce');return;}document.getElementById('lockNote').hidden=true;opening=true;try{await decryptLetter()}catch(error){opening=false;document.getElementById('hint').textContent='This note needs its complete gift link to open.';return;}envelope.classList.add('opening');setTimeout(()=>{view.hidden=false;document.querySelector('main').inert=true;document.body.style.overflow='hidden';closeButton.focus()},matchMedia('(prefers-reduced-motion: reduce)').matches?0:900)});
-function closeLetter(){view.hidden=true;document.querySelector('main').inert=false;document.body.style.overflow='';envelope.classList.remove('opening');opening=false;envelope.focus()}closeButton.addEventListener('click',closeLetter);document.addEventListener('keydown',e=>{if(view.hidden)return;if(e.key==='Escape')closeLetter();if(e.key==='Tab'){e.preventDefault();closeButton.focus()}});tick();setInterval(tick,1000);
+
+let opening=false,readyToRead=false,revealer=null;
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const main=document.querySelector('main'),paper=envelope.querySelector('.paper'),wash=document.getElementById('wash');
+function tick(){
+ const remaining=unlockAt-Date.now(),ready=preview||remaining<=0;
+ envelope.setAttribute('aria-disabled',String(!ready));
+ document.getElementById('seal').textContent=ready?'✧':'🔒';
+ if(!opening)document.getElementById('hint').textContent=ready?'Tap the envelope to open your note':'Sealed until midnight · Cairo time';
+ if(ready){document.getElementById('countdown').textContent=preview?'Preview · opened early for you':'';document.getElementById('lockNote').hidden=true;return;}
+ const seconds=Math.ceil(remaining/1000),days=Math.floor(seconds/86400),hours=Math.floor(seconds/3600)%24,minutes=Math.floor(seconds/60)%60;
+ document.getElementById('countdown').textContent=(days?days+'d  ':'')+String(hours).padStart(2,'0')+'h  '+String(minutes).padStart(2,'0')+'m  '+String(seconds%60).padStart(2,'0')+'s';
+}
+function prepareWords(){
+ const letter=document.getElementById('letterContent');
+ if(letter.dataset.prepared)return;letter.dataset.prepared='true';
+ letter.querySelectorAll('h2,p').forEach(el=>{
+  const words=el.textContent.split(/(\s+)/);el.textContent='';let i=0;
+  words.forEach(word=>{if(!word.trim()){el.append(word);return;}const span=document.createElement('span');span.className='word';span.textContent=word;span.style.transitionDelay=Math.min(i++*55,2600)+'ms';el.append(span);});
+ });
+ const hint=document.createElement('div');hint.className='scroll-hint';hint.innerHTML='Scroll down, slowly<span aria-hidden="true">↓</span>';letter.prepend(hint);
+}
+function revealWords(){
+ if(revealer)revealer.disconnect();
+ const items=document.getElementById('letterContent').querySelectorAll('h2,p');
+ if(reducedMotion||!('IntersectionObserver' in window)){items.forEach(el=>el.classList.add('seen'));return;}
+ revealer=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting){entry.target.classList.add('seen');revealer.unobserve(entry.target);}}),{root:view,rootMargin:'0px 0px -12% 0px',threshold:0});
+ items.forEach(el=>revealer.observe(el));
+}
+function dive(){
+ if(!readyToRead)return;readyToRead=false;envelope.disabled=true;prepareWords();
+ const p=paper.getBoundingClientRect(),box=main.getBoundingClientRect(),x=p.left+p.width/2,y=p.top+p.height/2;
+ document.body.classList.add('diving');
+ main.style.transformOrigin=(x-box.left)+'px '+(y-box.top)+'px';
+ main.style.willChange='transform,opacity';
+ main.style.transition=reducedMotion?'none':'transform 1.4s cubic-bezier(.65,0,.35,1),opacity .6s .75s';
+ main.style.transform='translate('+(innerWidth/2-x)+'px,'+(innerHeight/2-y)+'px) scale(9)';main.style.opacity='0';
+ if(!reducedMotion)setTimeout(()=>wash.classList.add('on'),750);
+ setTimeout(()=>{
+  view.hidden=false;view.scrollTop=0;main.inert=true;document.body.style.overflow='hidden';document.body.classList.remove('diving');
+  wash.classList.remove('on');revealWords();closeButton.focus();
+ },reducedMotion?0:1500);
+}
+envelope.addEventListener('click',async()=>{
+ if(readyToRead){dive();return;}if(opening)return;
+ if(!preview&&Date.now()<unlockAt){
+  const note=document.getElementById('lockNote');note.hidden=false;note.innerHTML='<strong>Not yet, mii 🤭</strong>Your little surprise opens at midnight on 1 January, Cairo time.';
+  envelope.classList.remove('locked-bounce');void envelope.offsetWidth;envelope.classList.add('locked-bounce');return;
+ }
+ document.getElementById('lockNote').hidden=true;opening=true;
+ try{await decryptLetter()}catch(error){opening=false;document.getElementById('hint').textContent='This note needs its complete gift link to open.';return;}
+ envelope.classList.remove('locked-bounce');envelope.classList.add('opening');
+ setTimeout(()=>{readyToRead=true;envelope.classList.add('ready');paper.textContent='Tap to read 💌';envelope.setAttribute('aria-label','Tap the letter to go inside');document.getElementById('hint').textContent='Tap the letter to go inside';},reducedMotion?0:1800);
+});
+function closeLetter(){
+ if(revealer)revealer.disconnect();view.hidden=true;main.inert=false;document.body.style.overflow='';document.body.classList.remove('diving');
+ main.style.transition='none';main.style.transform='';main.style.opacity='1';main.style.willChange='';wash.classList.remove('on');
+ envelope.classList.remove('opening','ready');envelope.disabled=false;paper.textContent='For Meeka ✧';envelope.setAttribute('aria-label','Open your New Year envelope');
+ opening=false;readyToRead=false;tick();envelope.focus();
+}
+closeButton.addEventListener('click',closeLetter);
+document.addEventListener('keydown',e=>{if(view.hidden)return;if(e.key==='Escape')closeLetter();if(e.key==='Tab'){e.preventDefault();closeButton.focus();}});
+tick();setInterval(tick,1000);
 </script></body></html>
